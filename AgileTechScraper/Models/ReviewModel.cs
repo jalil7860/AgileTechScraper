@@ -15,7 +15,7 @@ namespace AgileTechScraper.Models
         public string CustomerName { get; set; }
         public string ReviewText { get; set; }
         public string Rating { get; set; }
-
+        //some updates are penfding
         public DateTime ScrapedAt { get; set; } = DateTime.Now;
     }
 }
