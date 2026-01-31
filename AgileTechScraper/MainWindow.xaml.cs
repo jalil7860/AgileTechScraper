@@ -3,41 +3,44 @@ using AgileTechScraper.Services;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
+using Microsoft.Win32;
+
+using System.IO;
+
+using System.Text;
+
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Threading; // Dispatcher ke liye
+using System.Windows.Threading;
 
 namespace AgileTechScraper
 {
     public partial class MainWindow : Window
     {
-        // Engine ka instance
+
         private ScraperEngine _engine;
 
         public MainWindow()
         {
             InitializeComponent();
 
-            // App start hotay hi purana data load karo
             LoadDataFromDatabase();
         }
 
-        // --- BUTTON CLICK ACTION ---
         private async void btnStart_Click(object sender, RoutedEventArgs e)
         {
-            // 1. Button disable taake double click na ho
+
             btnStart.IsEnabled = false;
             txtStatus.Text = "Starting Engine...";
 
             try
             {
-                // 2. Engine Setup
+
                 _engine = new ScraperEngine();
 
-                // 3. Events Subscribe (UI Updates ke liye)
                 _engine.OnStatusUpdate += (statusText) =>
                 {
-                    // Dispatcher zaroori hai kyunke background thread UI ko direct touch nahi kar sakta
+
                     Dispatcher.Invoke(() =>
                     {
                         txtStatus.Text = statusText;
@@ -52,18 +55,13 @@ namespace AgileTechScraper
                     });
                 };
 
-                // URL (Jo tumhare screenshot wala hai)
-                string url = "https://www.google.com/maps/place/AgileTech+Studio/@31.4347846,74.2887279,17z/data=!4m8!3m7!1s0x39190178a5ed6563:0x67fb4e2e4c19d935!8m2!3d31.4347846!4d74.2887279!9m1!1b1!16s%2Fg%2F11gsb6zldv?entry=ttu&g_ep=EgoyMDI2MDEwNC4wIKXMDSoASAFQAw%3D%3D";
+                string url = "https://www.google.com/maps/place/Digicon+Valley/@31.4934028,74.3088979,17z/data=!4m8!3m7!1s0x39191b07246c3f11:0xcbc3229c64a0a2!8m2!3d31.4933983!4d74.3114728!9m1!1b1!16s%2Fg%2F11gk8w12sr?entry=ttu&g_ep=EgoyMDI2MDEyNy4wIKXMDSoKLDEwMDc5MjA2OUgBUAM%3D";
 
-                // ---------------------------------------------------------
-                // 🔥 MAGIC LINE: Task.Run (Ye UI ko freeze hone se bachayega)
-                // ---------------------------------------------------------
                 await Task.Run(async () =>
                 {
                     await _engine.StartScrapingAsync(url);
                 });
 
-                // 5. Jab kaam khatam ho jaye, tab UI update karo
                 LoadDataFromDatabase();
                 MessageBox.Show("Mission Complete! Data Saved Successfully. 🦁", "Success", MessageBoxButton.OK, MessageBoxImage.Information);
             }
@@ -77,27 +75,66 @@ namespace AgileTechScraper
                 btnStart.IsEnabled = true;
             }
         }
+        private void BtnExport_Click(object sender, RoutedEventArgs e)
+        {
+            SaveFileDialog saveFileDialog = new SaveFileDialog();
+            saveFileDialog.Filter = "CSV File (*.csv)|*.csv";
+            saveFileDialog.FileName = $"AgileReviews_{DateTime.Now:yyyyMMdd_HHmm}";
 
-        // --- DATABASE LOADER ---
+            if (saveFileDialog.ShowDialog() == true)
+            {
+                try
+                {
+                    using (var context = new AppDbContext())
+                    {
+                        var reviews = context.Reviews.OrderByDescending(r => r.Id).ToList();
+
+                        if (reviews.Count == 0)
+                        {
+                            MessageBox.Show("Database is empty! Scrape some data first.", "Empty DB");
+                            return;
+                        }
+
+                        var sb = new StringBuilder();
+                        sb.AppendLine("ID,Customer Name,Rating,Date,Review Text");
+
+                        foreach (var r in reviews)
+                        {
+
+                            string cleanName = r.CustomerName?.Replace(",", " ").Replace("\n", " ") ?? "Unknown";
+                            string cleanReview = r.ReviewText?.Replace(",", " ").Replace("\n", " ") ?? "";
+                            string cleanRating = r.Rating?.Replace(" stars", "") ?? "0";
+
+                            sb.AppendLine($"{r.Id},{cleanName},{cleanRating},{r.ScrapedAt},{cleanReview}");
+                        }
+
+                        File.WriteAllText(saveFileDialog.FileName, sb.ToString(), Encoding.UTF8);
+                        MessageBox.Show($"Successfully exported {reviews.Count} reviews! 📂", "Success");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Export Failed: " + ex.Message, "Error");
+                }
+            }
+        }
+
         private void LoadDataFromDatabase()
         {
             try
             {
                 using (var context = new AppDbContext())
                 {
-                    // Database se saara data uthao (Latest pehle)
+
                     var reviews = context.Reviews.OrderByDescending(r => r.Id).ToList();
 
-                    // 1. Grid ko data do
                     ReviewsGrid.ItemsSource = reviews;
 
-                    // 2. Stats Update karo
                     txtCount.Text = reviews.Count.ToString();
 
                     if (reviews.Count > 0)
                     {
-                        // Average Rating Logic
-                        // (Kyunk database mein string hai, isliye safe conversion zaroori hai)
+
                         double totalRating = 0;
                         int validRatings = 0;
 
@@ -113,14 +150,15 @@ namespace AgileTechScraper
                         if (validRatings > 0)
                         {
                             double avg = totalRating / validRatings;
-                            txtRating.Text = avg.ToString("0.0"); // e.g. "4.8"
+                            txtRating.Text = avg.ToString("0.0");
+
                         }
                     }
                 }
             }
             catch (Exception ex)
             {
-                // Agar DB abhi khali hai ya connect nahi hui
+
                 txtStatus.Text = "DB Not Connected";
             }
         }

@@ -293,7 +293,7 @@
                                         </Border>
                                         <Border BorderBrush="#5C6BC0" BorderThickness="1" CornerRadius="6" 
                                                 Background="Transparent">
-                                            <Button Height="36" Padding="16,8" Background="Transparent" 
+                                            <Button Click="BtnExport_Click" Height="36" Padding="16,8" Background="Transparent" 
                                                     BorderThickness="0" Cursor="Hand">
                                                 <StackPanel Orientation="Horizontal">
                                                     <materialDesign:PackIcon Kind="FileExport" Width="16" Height="16" Foreground="#5C6BC0"/>
